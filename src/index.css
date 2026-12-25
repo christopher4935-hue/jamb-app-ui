@@ -1,3 +1,39 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Every colour in the app comes from here. Change them in one place. */
+@layer base {
+  :root {
+    --bg: 245 248 246;
+    --card: 255 255 255;
+    --ink: 17 34 28;
+    --muted: 86 105 97;
+    --line: 218 228 223;
+    --brand: 11 107 79;
+    --on-brand: 255 255 255;
+    --accent: 180 101 8;
+    --good: 21 128 61;
+    --bad: 190 36 48;
+    color-scheme: light;
+  }
+  :root.dark {
+    --bg: 11 20 17;
+    --card: 20 32 28;
+    --ink: 232 241 237;
+    --muted: 154 175 166;
+    --line: 40 58 51;
+    --brand: 62 190 145;
+    --on-brand: 6 28 20;
+    --accent: 240 172 70;
+    --good: 82 204 122;
+    --bad: 248 113 113;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
+  }
+}
