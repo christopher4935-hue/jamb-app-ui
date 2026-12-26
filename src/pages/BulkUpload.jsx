@@ -1,19 +1,29 @@
 import { useState } from 'react'
-import { SUBJECTS } from '../data/sampleQuestions'
+import { newId } from './AdminForms'
 import { checkQuestions, COLUMNS, parseCsv } from '../lib/csv'
 import { Button, Card } from '../components/ui'
 
 const TEMPLATE = `${COLUMNS.join(',')}\nEnglish,Lexis & Structure,2024,"Choose the word nearest in meaning to RAPID.",Slow,Fast,Quiet,Heavy,B,"Rapid means fast."\n`
 
-export default function BulkUpload({ existing }) {
+export default function BulkUpload({ pack, change }) {
   const [report, setReport] = useState(null)
+  const [added, setAdded] = useState(0)
+
+  const add = () => {
+    const first = newId()
+    const rows = report.valid.map(({ year, ...q }, i) => ({ id: first + i, ...q, ...(year && { year }) }))
+    change((p) => ({ questions: [...p.questions, ...rows] }))
+    setAdded(rows.length)
+    setReport(null)
+  }
 
   const read = async (e) => {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
+    setAdded(0)
     try {
-      setReport({ name: file.name, ...checkQuestions(parseCsv(await file.text()), SUBJECTS, existing) })
+      setReport({ name: file.name, ...checkQuestions(parseCsv(await file.text()), pack.subjects, pack.questions) })
     } catch {
       setReport({ name: file.name, fatal: 'That file could not be read.', valid: [], problems: [] })
     }
@@ -27,6 +37,7 @@ export default function BulkUpload({ existing }) {
         <a className="inline-block text-sm font-bold text-brand" download="questions-template.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}>Download template</a>
         <input type="file" accept=".csv,text/csv" onChange={read} aria-label="Choose CSV file" className="block w-full text-sm" />
       </Card>
+      {added > 0 && <p role="status" className="text-sm font-semibold text-good">{added} added to your draft. Publish it from the Publish tab.</p>}
       {report && (
         <>
           <Card>
@@ -45,7 +56,7 @@ export default function BulkUpload({ existing }) {
               <p className="text-xs text-good">Answer: {q.options[q.answer]}</p>
             </Card>
           ))}
-          <Button disabled>Save questions (needs the database)</Button>
+          <Button disabled={!report.valid.length} onClick={add}>Add {report.valid.length} to draft</Button>
         </>
       )}
     </>

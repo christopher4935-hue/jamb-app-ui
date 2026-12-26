@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSession, saveSession, submitSession } from '../data'
 import { clock, TYPE_LABEL } from '../lib/format'
 import { href, navigate } from '../lib/router'
+import { Picture, Rich, Passage } from '../components/Content'
 import BookmarkButton from '../components/BookmarkButton'
 import { Button, Card, Dialog } from '../components/ui'
 import { Empty } from '../components/States'
@@ -49,9 +50,9 @@ function Paper({ session, setSession }) {
     try {
       const result = await submitSession(latest.current)
       navigate(`/results/${result.id}`, { replace: true })
-    } catch {
+    } catch (e) {
       submitting.current = false
-      setError('Could not submit. Your answers are safe, so try again.')
+      setError(getSession() ? 'Could not submit. Your answers are safe, so try again.' : e.message)
     }
   }, [update])
 
@@ -128,13 +129,15 @@ function Paper({ session, setSession }) {
         <BookmarkButton key={q.id} id={q.id} />
       </div>
       <Card className="mt-1">
-        <p className="font-bold">{q.text}</p>
+        <Passage id={q.id} open />
+        <p className="font-bold"><Rich text={q.text} /></p>
+        <Picture id={q.id} />
         <div className="mt-4 space-y-2">
           {q.options.map((opt, i) => (
             <button key={i} type="button" aria-pressed={answers[q.id] === i} onClick={() => choose(i)}
               className={`flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left ${answers[q.id] === i ? 'border-brand bg-brand/10' : 'border-line'}`}>
               <span className="font-black text-muted">{KEYS[i].toUpperCase()}</span>
-              {opt}
+              <span className="min-w-0 overflow-x-auto"><Rich text={opt} /></span>
             </button>
           ))}
         </div>

@@ -5,14 +5,17 @@ import { readFileSync, readdirSync } from 'node:fs'
 export default function offline() {
   return {
     name: 'offline',
-    apply: 'build',
+    apply: (_, env) => env.command === 'build' && env.mode !== 'app',
     enforce: 'post',
     generateBundle(_, bundle) {
       const hash = createHash('sha1')
-      // Admin screens are left out so students do not download them.
-      const built = Object.values(bundle).filter((f) => !f.fileName.includes('Admin-'))
+      // Admin screens are left out so students do not download them. Older font
+      // formats are too: every supported browser reads woff2. The questions are
+      // not here either, the app stores and updates those itself.
+      const skip = (name) => name.includes('Admin-') || /\.(ttf|woff)$/.test(name) || name === 'version.json'
+      const built = Object.values(bundle).filter((f) => !skip(f.fileName))
       for (const f of built) hash.update(f.fileName).update(f.code ?? f.source)
-      const extra = readdirSync('public')
+      const extra = readdirSync('public').filter((name) => name !== 'content')
       for (const name of extra) hash.update(name).update(readFileSync(`public/${name}`))
       const files = ['/', ...[...built.map((f) => f.fileName), ...extra].map((n) => `/${n}`)]
 
@@ -31,6 +34,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  if (url.pathname === '/version.json' || url.pathname.startsWith('/content/')) return
   // Pages: newest from the network, saved copy when offline. Files: saved copy first.
   e.respondWith(e.request.mode === 'navigate'
     ? fetch(e.request).catch(() => caches.match('/', { ignoreVary: true }))

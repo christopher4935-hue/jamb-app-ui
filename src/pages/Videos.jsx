@@ -1,10 +1,8 @@
 import { getSubjects } from '../data'
+import { content } from '../data/content'
 import { useAsync } from '../lib/useAsync'
 import { Card, PageTitle } from '../components/ui'
 import { ErrorState, Loading } from '../components/States'
-
-// Lessons will come from the admin panel as { subject, topic, title, channel, url }.
-const LESSONS = []
 
 export default function Videos({ subjects }) {
   const { loading, data, error, retry } = useAsync(getSubjects)
@@ -18,14 +16,14 @@ export default function Videos({ subjects }) {
         <Card key={s.name}>
           <h2 className="font-bold">{s.name}</h2>
           {s.topics.map((topic) => {
-            const lessons = LESSONS.filter((l) => l.subject === s.name && l.topic === topic)
+            const lessons = content().videos.filter((l) => l.subject === s.name && l.topic === topic)
             return (
               <div key={topic} className="mt-3 border-t border-line pt-2">
                 <p className="text-sm font-semibold">{topic}</p>
                 {lessons.length === 0 && <p className="text-xs text-muted">Lesson coming soon</p>}
                 {lessons.map((l) => (
                   <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="block min-h-9 py-1 text-sm font-bold text-brand">
-                    {l.title} ({l.channel})
+                    {l.title} {l.channel ? `(${l.channel})` : ''}
                   </a>
                 ))}
               </div>

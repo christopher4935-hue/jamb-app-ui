@@ -1,4 +1,7 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { IS_APP } from './appConfig'
+import { openContent, updateContent, useContentVersion } from './data/content'
+import Download from './pages/Download'
 import Layout from './components/Layout'
 import { Empty, ErrorBoundary, Loading } from './components/States'
 import { load, save } from './lib/storage'
@@ -19,7 +22,8 @@ import { School, Teacher } from './pages/School'
 import SubjectPicker from './pages/SubjectPicker'
 
 // Students never download the admin code.
-const Admin = lazy(() => import('./pages/Admin'))
+// The Android app leaves it out altogether.
+const Admin = import.meta.env.MODE === 'app' ? null : lazy(() => import('./pages/Admin'))
 const SUBJECTS_KEY = 'jamb_subjects'
 
 export default function App() {
@@ -28,20 +32,45 @@ export default function App() {
   const online = useOnline()
   const [subjects, setSubjects] = useState(() => load(SUBJECTS_KEY, null))
 
+  const version = useContentVersion()
+  const [opened, setOpened] = useState(false)
+
+  useEffect(() => {
+    openContent().finally(() => setOpened(true))
+  }, [])
+
+  const ready = version !== null
+  useEffect(() => {
+    if (!ready) return
+    const check = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) updateContent().catch(() => {})
+    }
+    check()
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [ready, page])
+
   const saveSubjects = (next) => {
     save(SUBJECTS_KEY, next)
     setSubjects(next)
     navigate('/', { replace: true })
   }
 
-  if (page === 'admin') {
+  if (page === 'admin' && !IS_APP) {
     return (
       <ErrorBoundary key="admin">
         <Suspense fallback={<div className="p-4"><Loading /></div>}><Admin tab={param} /></Suspense>
       </ErrorBoundary>
     )
   }
-  if (!subjects && page !== 'privacy' && page !== 'terms') {
+  const needsContent = page !== 'privacy' && page !== 'terms'
+  if (needsContent && !opened) return <div className="mx-auto max-w-md p-4"><Loading /></div>
+  if (needsContent && !ready) return <Download />
+  if (!subjects && needsContent) {
     return <div className="mx-auto max-w-md p-4"><SubjectPicker welcome onSave={saveSubjects} /></div>
   }
   if (page === 'exam') return <ErrorBoundary key="exam"><Exam /></ErrorBoundary>
@@ -67,7 +96,7 @@ export default function App() {
   return (
     <Layout active={tab} dark={dark} onToggleTheme={toggleTheme}>
       {!online && <p role="status" className="rounded-xl border border-accent px-3 py-2 text-xs font-semibold">You are offline. You can keep studying.</p>}
-      <ErrorBoundary key={page ?? 'home'}>{screen}</ErrorBoundary>
+      <ErrorBoundary key={`${page ?? 'home'}:${version}`}>{screen}</ErrorBoundary>
     </Layout>
   )
 }

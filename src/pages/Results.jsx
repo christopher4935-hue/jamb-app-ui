@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { getResult } from '../data'
 import { useStartSession } from '../lib/useStartSession'
 import { duration, TYPE_LABEL } from '../lib/format'
+import { Passage, Picture, Rich } from '../components/Content'
+import { ReportLink, ShareButton } from '../components/WhatsApp'
+import VideoSuggestions from '../components/VideoSuggestions'
 import BookmarkButton from '../components/BookmarkButton'
 import { Card, PageTitle } from '../components/ui'
 import { Empty } from '../components/States'
@@ -16,6 +19,11 @@ export default function Results({ id }) {
   const correct = items.filter((i) => i.correct).length
   const total = subjects.reduce((sum, s) => sum + s.score, 0)
   const missedTopics = [...new Map(items.filter((i) => !i.correct).map((i) => [`${i.subject}: ${i.topic}`, i]))]
+  const score = type === 'mock' || type === 'weekly' ? `${total}/${subjects.length * 100}` : `${correct}/${items.length}`
+  const weakTopics = [...new Map(items.map((i) => [`${i.subject}|${i.topic}`, i])).values()].filter((t) => {
+    const own = items.filter((i) => i.subject === t.subject && i.topic === t.topic)
+    return own.filter((i) => i.correct).length / own.length < 0.5
+  })
   const shown = mistakesOnly ? items.filter((i) => !i.correct) : items
 
   return (
@@ -23,11 +31,12 @@ export default function Results({ id }) {
       <PageTitle back="/progress">{TYPE_LABEL[type]} result</PageTitle>
       <Card className="text-center">
         <p className="text-4xl font-black tabular-nums text-brand">
-          {type === 'mock' || type === 'weekly' ? `${total}/${subjects.length * 100}` : `${correct}/${items.length}`}
+          {score}
         </p>
         <p className="text-sm text-muted">
           {correct} of {items.length} correct in {duration(subjects.reduce((sum, s) => sum + s.ms, 0))}
         </p>
+        <ShareButton message={`I scored ${score} in a ${TYPE_LABEL[type].toLowerCase()} on JAMB Prep. Can you beat it?`} />
       </Card>
 
       <Card className="space-y-3">
@@ -53,6 +62,7 @@ export default function Results({ id }) {
         </Card>
       )}
       {feedback}
+      <VideoSuggestions topics={weakTopics} />
 
       <label className="flex min-h-10 items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={mistakesOnly} onChange={(e) => setMistakesOnly(e.target.checked)} />
@@ -65,16 +75,19 @@ export default function Results({ id }) {
             <span>{items.indexOf(q) + 1}. {q.subject}: {q.topic}</span>
             <span className="flex shrink-0 items-center">{duration(q.ms)} <BookmarkButton id={q.id} /></span>
           </p>
-          <p className="my-2 text-sm font-bold">{q.text}</p>
+          <Passage id={q.id} />
+          <p className="my-2 text-sm font-bold"><Rich text={q.text} /></p>
+          <Picture id={q.id} />
           {q.options.map((opt, i) => (
             <p key={i} className={`mb-1 rounded-lg border px-2 py-1.5 text-sm ${i === q.correctIndex ? 'border-good' : i === q.selected ? 'border-bad' : 'border-line'}`}>
-              {opt}
+              <Rich text={opt} />
               {i === q.correctIndex && <span className="ml-2 text-xs font-bold text-good">Correct answer</span>}
               {i === q.selected && i !== q.correctIndex && <span className="ml-2 text-xs font-bold text-bad">Your answer</span>}
             </p>
           ))}
           {q.selected === null && <p className="text-xs font-bold text-bad">Not answered</p>}
-          {q.explanation && <p className="mt-2 text-xs text-muted">{q.explanation}</p>}
+          {q.explanation && <p className="mt-2 text-xs text-muted"><Rich text={q.explanation} /></p>}
+          <ReportLink question={q} />
         </Card>
       ))}
     </>

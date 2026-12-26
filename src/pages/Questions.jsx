@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { getAllQuestions, getBookmarks } from '../data'
 import { useAsync } from '../lib/useAsync'
 import { useStartSession } from '../lib/useStartSession'
+import { Passage, Picture, Rich } from '../components/Content'
+import { ReportLink } from '../components/WhatsApp'
 import BookmarkButton from '../components/BookmarkButton'
 import { Button, Card, PageTitle } from '../components/ui'
 import { Empty, ErrorState, Loading } from '../components/States'
@@ -67,13 +69,15 @@ export default function Questions({ savedOnly = false }) {
             <p className="text-xs font-semibold text-muted">{q.subject}: {q.topic}</p>
             <BookmarkButton id={q.id} onChange={setSaved} />
           </div>
-          <p className="mb-2 text-sm font-bold">{q.text}</p>
+          <Passage id={q.id} />
+          <p className="mb-2 text-sm font-bold"><Rich text={q.text} /></p>
+          <Picture id={q.id} />
           {q.options.map((opt, i) => (
             <p key={i} className={`mb-1 rounded-lg border px-2 py-1.5 text-sm ${open[q.id] && i === q.answer ? 'border-good font-bold' : 'border-line'}`}>
-              {'ABCD'[i]}. {opt}
+              {'ABCD'[i]}. <Rich text={opt} />
             </p>
           ))}
-          {open[q.id] && q.explanation && <p className="mt-2 text-xs text-muted">{q.explanation}</p>}
+          {open[q.id] && q.explanation && <p className="mt-2 text-xs text-muted"><Rich text={q.explanation} /></p>}
           {open[q.id] && related(q).length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className="text-muted">Related topics:</span>
@@ -94,6 +98,7 @@ export default function Questions({ savedOnly = false }) {
           <button type="button" className="mt-1 min-h-10 text-sm font-bold text-brand" onClick={() => setOpen((o) => ({ ...o, [q.id]: !o[q.id] }))}>
             {open[q.id] ? 'Hide answer' : 'Show answer'}
           </button>
+          <ReportLink question={q} />
         </Card>
       ))}
       {shown.length > limit && <Button variant="outline" className="w-full" onClick={() => setLimit(limit + PAGE)}>Show more</Button>}

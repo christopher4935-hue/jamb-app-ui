@@ -1,7 +1,7 @@
 // The only file that knows where data comes from. Screens call these async
 // functions, so connecting the database means changing this file, not them.
 // Correct answers are never part of a session: they arrive with the result.
-import { QUESTIONS, SUBJECTS } from './sampleQuestions'
+import { content, findQuestion } from './content'
 import { PRACTICE_SIZE, QUESTIONS_PER_SUBJECT, SECONDS_PER_QUESTION, MARKS_PER_SUBJECT } from './examRules'
 import { load, save, remove } from '../lib/storage'
 
@@ -35,38 +35,55 @@ const toPaperQuestion = ({ id, subject, topic, text, options }) => {
   return { id, subject, topic, text, options: order.map((i) => options[i]), order }
 }
 
+// Takes up to `size` questions in the given order, keeping the questions of one
+// reading passage together and in their written order.
+function takePaper(ordered, size) {
+  const blocks = new Map()
+  for (const q of ordered) {
+    const key = q.passageId ?? q
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key).push(q)
+  }
+  const position = new Map(content().questions.map((q, i) => [q.id, i]))
+  const picked = []
+  const skipped = []
+  for (const block of blocks.values()) {
+    block.sort((a, b) => position.get(a.id) - position.get(b.id))
+    if (picked.length + block.length <= size) picked.push(...block)
+    else skipped.push(block)
+  }
+  for (const block of skipped) picked.push(...block.slice(0, size - picked.length))
+  return picked
+}
+
+const sizeOf = (subject) => QUESTIONS_PER_SUBJECT[subject] ?? QUESTIONS_PER_SUBJECT.default
+
 export async function getSubjects() {
-  return SUBJECTS.map((name) => {
-    const own = QUESTIONS.filter((q) => q.subject === name)
+  return content().subjects.map((name) => {
+    const own = content().questions.filter((q) => q.subject === name)
     return { name, count: own.length, topics: [...new Set(own.map((q) => q.topic))] }
   })
 }
 
 export async function getAllQuestions() {
-  return QUESTIONS
+  return content().questions
 }
 
 export async function createSession({ type, subjects = [], topic }) {
+  const all = content().questions
+  const of = (s) => all.filter((q) => q.subject === s)
   let picked
   if (type === 'mock') {
-    picked = subjects.flatMap((s) =>
-      shuffle(QUESTIONS.filter((q) => q.subject === s))
-        .slice(0, QUESTIONS_PER_SUBJECT[s] ?? QUESTIONS_PER_SUBJECT.default))
+    picked = subjects.flatMap((s) => takePaper(shuffle(of(s)), sizeOf(s)))
   } else if (type === 'weekly') {
-    picked = subjects.flatMap((s) =>
-      seededOrder(weekKey(), QUESTIONS.filter((q) => q.subject === s))
-        .slice(0, QUESTIONS_PER_SUBJECT[s] ?? QUESTIONS_PER_SUBJECT.default))
+    picked = subjects.flatMap((s) => takePaper(seededOrder(weekKey(), of(s)), sizeOf(s)))
   } else if (type === 'daily') {
     picked = dailyPick(subjects)
-  } else if (type === 'saved') {
-    const ids = new Set(getBookmarks())
-    picked = shuffle(QUESTIONS.filter((q) => ids.has(q.id))).slice(0, PRACTICE_SIZE)
-  } else if (type === 'missed') {
-    const ids = new Set(getMissedIds())
-    picked = shuffle(QUESTIONS.filter((q) => ids.has(q.id))).slice(0, PRACTICE_SIZE)
+  } else if (type === 'saved' || type === 'missed') {
+    const ids = new Set(type === 'saved' ? getBookmarks() : getMissedIds())
+    picked = takePaper(shuffle(all.filter((q) => ids.has(q.id))), PRACTICE_SIZE)
   } else {
-    picked = shuffle(QUESTIONS.filter((q) => subjects.includes(q.subject) && (!topic || q.topic === topic)))
-      .slice(0, PRACTICE_SIZE)
+    picked = takePaper(shuffle(all.filter((q) => subjects.includes(q.subject) && (!topic || q.topic === topic))), PRACTICE_SIZE)
   }
   if (picked.length === 0) throw new Error('There are no questions for this yet.')
   const now = Date.now()
@@ -92,9 +109,14 @@ export const getHistory = () => load(HISTORY, [])
 export const getResult = (id) => getHistory().find((r) => r.id === id) ?? null
 
 export async function submitSession(session) {
-  const byId = new Map(QUESTIONS.map((q) => [q.id, q]))
-  const items = session.questions.map((p) => {
-    const q = byId.get(p.id)
+  // A question removed or reshaped by an update since the paper was set is not marked.
+  const markable = session.questions.filter((p) => findQuestion(p.id)?.options.length === p.options.length)
+  if (!markable.length) {
+    remove(SESSION)
+    throw new Error('These questions have changed. Start a new paper.')
+  }
+  const items = markable.map((p) => {
+    const q = findQuestion(p.id)
     const correctIndex = p.order.indexOf(q.answer)
     const selected = session.answers[p.id] ?? null
     return {
@@ -161,7 +183,7 @@ function seededOrder(key, list) {
 }
 
 function dailyPick(subjects) {
-  return seededOrder(dayKey(), QUESTIONS.filter((q) => subjects.includes(q.subject))).slice(0, DAILY_SIZE)
+  return takePaper(seededOrder(dayKey(), content().questions.filter((q) => subjects.includes(q.subject))), DAILY_SIZE)
 }
 
 export const getWeeklyResultId = () => load(WEEKLY, {})[weekKey()] ?? null
@@ -198,7 +220,7 @@ export function getPlan(subjects) {
     done: Boolean(daily.todayId), options: { type: 'daily', subjects },
   }]
 
-  const fresh = QUESTIONS.find((q) => subjects.includes(q.subject) && !seen[q.subject]?.topics[q.topic])
+  const fresh = content().questions.find((q) => subjects.includes(q.subject) && !seen[q.subject]?.topics[q.topic])
   const studiedToday = today.find((r) => r.type === 'practice' && r.topic)
   const focus = studiedToday
     ? { subject: studiedToday.items[0].subject, topic: studiedToday.topic }

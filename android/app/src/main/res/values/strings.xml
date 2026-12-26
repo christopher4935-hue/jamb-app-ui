@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">JAMB Prep</string>
+    <string name="title_activity_main">JAMB Prep</string>
+    <string name="package_name">com.jambprep.app</string>
+    <string name="custom_url_scheme">com.jambprep.app</string>
+</resources>

@@ -1,4 +1,5 @@
 import { getHistory, getProgress } from '../data'
+import VideoSuggestions from '../components/VideoSuggestions'
 import { href } from '../lib/router'
 import { duration, TYPE_LABEL } from '../lib/format'
 import { Bar, Card, LinkCard, PageTitle } from '../components/ui'
@@ -11,7 +12,7 @@ export default function Progress() {
     id: r.id, pct: Math.round((r.items.filter((i) => i.correct).length / r.items.length) * 100),
   }))
   const topics = Object.entries(subjects).flatMap(([subject, s]) =>
-    Object.entries(s.topics).map(([topic, t]) => ({ label: `${subject}: ${topic}`, pct: Math.round((t.correct / t.total) * 100) })))
+    Object.entries(s.topics).map(([topic, t]) => ({ subject, topic, label: `${subject}: ${topic}`, pct: Math.round((t.correct / t.total) * 100) })))
   const strong = topics.filter((t) => t.pct >= 70).sort((a, b) => b.pct - a.pct).slice(0, 3)
   const weak = topics.filter((t) => t.pct < 50).sort((a, b) => a.pct - b.pct).slice(0, 3)
 
@@ -48,6 +49,8 @@ export default function Progress() {
             ))}
           </Card>
         ))}
+
+      <VideoSuggestions topics={topics.filter((t) => t.pct < 50)} />
 
       {Object.entries(subjects).map(([name, s]) => (
         <Card key={name}>
