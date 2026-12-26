@@ -5,6 +5,7 @@ import { duration, TYPE_LABEL } from '../lib/format'
 import { Passage, Picture, Rich } from '../components/Content'
 import { ReportLink, ShareButton } from '../components/WhatsApp'
 import VideoSuggestions from '../components/VideoSuggestions'
+import ResultPicture from '../components/ResultPicture'
 import BookmarkButton from '../components/BookmarkButton'
 import { Card, PageTitle } from '../components/ui'
 import { Empty } from '../components/States'
@@ -37,6 +38,7 @@ export default function Results({ id }) {
           {correct} of {items.length} correct in {duration(subjects.reduce((sum, s) => sum + s.ms, 0))}
         </p>
         <ShareButton message={`I scored ${score} in a ${TYPE_LABEL[type].toLowerCase()} on JAMB Prep. Can you beat it?`} />
+        <ResultPicture score={score} title={TYPE_LABEL[type]} subjects={subjects} finishedAt={result.finishedAt} />
       </Card>
 
       <Card className="space-y-3">

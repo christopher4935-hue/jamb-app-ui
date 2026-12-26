@@ -31,7 +31,17 @@ export const useContentVersion = () => useSyncExternalStore(subscribe, () => cur
 export async function openContent() {
   const saved = await idbGet('pack')
   if (saved && !packProblems(saved.pack).length) apply(saved)
+  if (IS_APP) await installBundled().catch(() => {})
   return current.version !== null
+}
+
+// The Android app ships with the questions inside. Install them on first run,
+// and again when a Play Store update brings a different set.
+async function installBundled() {
+  const info = await fetchInfo()
+  if (current.version !== null && (await idbGet('bundled')) === info.version) return
+  await downloadContent(info)
+  await idbSet('bundled', info.version)
 }
 
 export async function fetchInfo(base = '') {

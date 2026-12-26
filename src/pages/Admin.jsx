@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ADMIN_ONLY } from '../appConfig'
 import { packProblems } from '../data/validate'
 import { href } from '../lib/router'
 import { changes, useDraft } from './useDraft'
@@ -19,7 +20,7 @@ export default function Admin({ tab = '' }) {
     <div className="mx-auto min-h-screen max-w-4xl space-y-4 p-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-black">Admin panel</h1>
-        <a href={href('/')} className="text-sm font-semibold text-brand">Back to app</a>
+        {!ADMIN_ONLY && <a href={href('/')} className="text-sm font-semibold text-brand">Back to app</a>}
       </div>
       <nav className="flex flex-wrap gap-2">
         {TABS.map(([key, label]) => (

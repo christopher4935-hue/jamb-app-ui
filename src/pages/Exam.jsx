@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getSession, saveSession, submitSession } from '../data'
+import { getSession, saveSession, submitSession, toggleFlag } from '../data'
+import { Flag } from 'lucide-react'
 import { clock, TYPE_LABEL } from '../lib/format'
 import { href, navigate } from '../lib/router'
 import { Picture, Rich, Passage } from '../components/Content'
@@ -26,6 +27,7 @@ function Paper({ session, setSession }) {
   const [now, setNow] = useState(Date.now)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  const [unsaved, setUnsaved] = useState(false)
   const lastTick = useRef(Date.now())
   const latest = useRef(session)
   const submitting = useRef(false)
@@ -39,7 +41,7 @@ function Paper({ session, setSession }) {
     const id = prev.questions[prev.current].id
     const next = { ...prev, times: { ...prev.times, [id]: (prev.times[id] ?? 0) + spent }, ...change }
     latest.current = next
-    saveSession(next)
+    setUnsaved(!saveSession(next))
     setSession(next)
   }, [setSession])
 
@@ -64,7 +66,21 @@ function Paper({ session, setSession }) {
     }
     tick()
     const timer = setInterval(tick, 1000)
+    // Time away from the screen is not study time on a question (the exam
+    // countdown still runs). Save on the way out in case the app is closed.
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') update()
+      else {
+        lastTick.current = Date.now()
+        tick()
+      }
+    }
+    const leaving = () => update()
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('pagehide', leaving)
     return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', leaving)
       clearInterval(timer)
       if (!submitting.current) update()
     }
@@ -99,6 +115,8 @@ function Paper({ session, setSession }) {
   const inSubject = questions.map((x, i) => ({ ...x, i })).filter((x) => x.subject === q.subject)
   const unanswered = questions.length - Object.keys(answers).length
   const left = endsAt ? endsAt - now : null
+  const flags = session.flags ?? {}
+  const flagged = Object.keys(flags).length
 
   return (
     <div className="mx-auto min-h-screen max-w-2xl px-4 pb-8">
@@ -120,13 +138,20 @@ function Paper({ session, setSession }) {
         </div>
       </header>
 
+      {unsaved && <p role="alert" className="mt-3 text-sm font-semibold text-bad">This phone is not saving your answers. Keep the app open until you submit, and free some storage.</p>}
       {error && <p role="alert" className="mt-3 text-sm font-semibold text-bad">{error}</p>}
 
       <div className="mt-3 flex items-center justify-between">
         <p className="text-xs font-semibold text-muted">
           {q.subject}: question {inSubject.findIndex((x) => x.i === current) + 1} of {inSubject.length}
         </p>
-        <BookmarkButton key={q.id} id={q.id} />
+        <span className="flex items-center gap-1">
+          <button type="button" aria-pressed={Boolean(flags[q.id])} onClick={() => update({ flags: toggleFlag(flags, q.id) })}
+            className={`flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-bold ${flags[q.id] ? 'text-accent' : 'text-muted'}`}>
+            <Flag size={16} fill={flags[q.id] ? 'currentColor' : 'none'} /> {flags[q.id] ? 'Flagged' : 'Flag'}
+          </button>
+          <BookmarkButton key={q.id} id={q.id} />
+        </span>
       </div>
       <Card className="mt-1">
         <Passage id={q.id} open />
@@ -151,9 +176,10 @@ function Paper({ session, setSession }) {
       <div className="mt-4 flex flex-wrap gap-2" aria-label="Jump to question">
         {inSubject.map((x, n) => (
           <button key={x.id} type="button" onClick={() => goTo(x.i)}
-            aria-label={`Question ${n + 1}${answers[x.id] === undefined ? '' : ', answered'}`}
-            className={`h-10 w-10 rounded-lg border-2 text-sm font-bold ${x.i === current ? 'border-accent' : 'border-line'} ${answers[x.id] === undefined ? '' : 'bg-brand text-on-brand'}`}>
+            aria-label={`Question ${n + 1}${answers[x.id] === undefined ? '' : ', answered'}${flags[x.id] ? ', flagged' : ''}`}
+            className={`relative h-10 w-10 rounded-lg border-2 text-sm font-bold ${x.i === current ? 'border-accent' : 'border-line'} ${answers[x.id] === undefined ? '' : 'bg-brand text-on-brand'}`}>
             {n + 1}
+            {flags[x.id] && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-accent" />}
           </button>
         ))}
       </div>
@@ -161,6 +187,7 @@ function Paper({ session, setSession }) {
       {confirming && (
         <Dialog title="Submit now?" confirm="Submit" onCancel={() => setConfirming(false)} onConfirm={submit}>
           {unanswered ? `You have ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}.` : 'You have answered every question.'}
+          {flagged > 0 && ` ${flagged} flagged to check.`}
         </Dialog>
       )}
     </div>

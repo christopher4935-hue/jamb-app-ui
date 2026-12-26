@@ -1,6 +1,7 @@
 import { Check, Circle } from 'lucide-react'
 import { getDaily, getHistory, getMissedIds, getPlan, getProgress, getSession, dayKey, getWeeklyResultId, weekKey } from '../data'
 import { navigate } from '../lib/router'
+import TargetCard from '../components/TargetCard'
 import { useStartSession } from '../lib/useStartSession'
 import { Button, Card, LinkCard } from '../components/ui'
 
@@ -65,6 +66,8 @@ export default function Home({ subjects }) {
         ))}
       </Card>
 
+      <TargetCard />
+
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Questions answered" value={attempted} />
         <Stat label="Accuracy" value={`${accuracy}%`} />
@@ -74,6 +77,7 @@ export default function Home({ subjects }) {
       <div className="grid grid-cols-2 gap-3">
         <LinkCard to="/leaderboard" title="Leaderboard" />
         <LinkCard to="/school" title="My school" />
+        <LinkCard to="/calculator" title="Aggregate calculator" className="col-span-2" />
       </div>
       {missed > 0 && <Button variant="outline" className="w-full" onClick={() => start({ type: 'missed' })}>Retry missed questions</Button>}
     </>

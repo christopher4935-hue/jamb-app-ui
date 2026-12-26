@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { IS_APP } from '../appConfig'
 import { content, updateContent } from '../data/content'
+import BackupCard from '../components/BackupCard'
+import FeedbackCard from '../components/FeedbackCard'
+import ReminderCard from '../components/ReminderCard'
+import { getTextSize, setTextSize, SIZES } from '../lib/prefs'
 import { useInstall } from '../lib/pwa'
 import { Button, Card, LinkCard, PageTitle } from '../components/ui'
 
 export default function Settings({ subjects, dark, onToggleTheme }) {
   const install = useInstall()
   const [status, setStatus] = useState('')
+  const [size, setSize] = useState(getTextSize)
   const check = async () => {
     setStatus('Checking…')
     try {
@@ -26,6 +31,18 @@ export default function Settings({ subjects, dark, onToggleTheme }) {
         </div>
         <Button variant="outline" onClick={onToggleTheme}>Turn {dark ? 'off' : 'on'}</Button>
       </Card>
+      <Card>
+        <p className="text-sm font-bold">Text size</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {SIZES.map(([key, label]) => (
+            <Button key={key} variant={size === key ? 'primary' : 'outline'} aria-pressed={size === key}
+              onClick={() => { setTextSize(key); setSize(key) }}>{label}</Button>
+          ))}
+        </div>
+      </Card>
+      <ReminderCard />
+      <BackupCard />
+      <FeedbackCard />
       <Card>
         <p className="text-sm font-bold">Study resources</p>
         <p className="text-xs text-muted">{content().questions.length} questions saved on this device. New ones download when you are online.</p>

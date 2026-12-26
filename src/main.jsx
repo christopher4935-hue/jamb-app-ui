@@ -3,8 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { setupPwa } from './lib/pwa'
+import { applyTextSize } from './lib/prefs'
 
 setupPwa()
+applyTextSize()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

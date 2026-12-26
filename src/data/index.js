@@ -104,6 +104,12 @@ export async function createSession({ type, subjects = [], topic }) {
 }
 
 export const getSession = () => load(SESSION, null)
+export const toggleFlag = (flags = {}, id) => {
+  const next = { ...flags }
+  if (next[id]) delete next[id]
+  else next[id] = true
+  return next
+}
 export const saveSession = (session) => save(SESSION, session)
 export const getHistory = () => load(HISTORY, [])
 export const getResult = (id) => getHistory().find((r) => r.id === id) ?? null
